@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — the best token launch radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="head">
+  <h1>Token Radar</h1>
+  <p class="sub">Which pre-token protocols are worth watching — and farming — before they launch?
+  Every number below is this radar's own claim, computed from the DefiLlama snapshot of 14 Nov 2026.
+  Nothing here is a promise that a token will launch, or at what price.</p>
+</header>
+
+<section class="strip" aria-label="Integrity strip">
+  <div><span class="k">Snapshot</span><span class="v">14 Nov 2026 · DefiLlama · 758 protocols ≥ $5M TVL</span></div>
+  <div><span class="k">Watchlist</span><span class="v">40 / 40 covered</span></div>
+  <div><span class="k">Board</span><span class="v">198 ranked rows</span></div>
+  <div><span class="k">Validation</span><span class="v">walk-forward 0.421 · leave-one-out 0.542 · time split 0.474 (baseline 0.683)</span></div>
+</section>
+
+<section class="controls" aria-label="Filter and sort">
+  <input id="q" type="search" placeholder="Search name, slug or category…" aria-label="Search">
+  <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+  <select id="verdict" aria-label="Verdict">
+    <option value="">All verdicts</option>
+    <option value="Farm">Farm</option>
+    <option value="Watch">Watch</option>
+    <option value="Skip">Skip</option>
+  </select>
+  <label class="check"><input id="wl" type="checkbox"> Watchlist only</label>
+  <select id="sort" aria-label="Sort by">
+    <option value="rank">Sort: rank</option>
+    <option value="odds">Sort: launch odds</option>
+    <option value="raw">Sort: raw implied value</option>
+    <option value="perhour">Sort: $/hour</option>
+    <option value="tvl">Sort: TVL</option>
+    <option value="growth">Sort: 7-day growth</option>
+  </select>
+</section>
+
+<p class="count" id="count"></p>
+
+<main class="layout">
+  <div class="tablewrap">
+    <table id="board">
+      <thead><tr>
+        <th>#</th><th>Protocol</th><th>Category</th><th>TVL</th><th>7d</th>
+        <th>Raw</th><th>Odds</th><th>EV</th><th>Range</th><th>$/h</th><th>Verdict</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <aside class="detail" id="detail" aria-label="Protocol detail">
+    <p class="hint">Select a row to see the protocol, its value range, its launch odds and its farm plan.</p>
+  </aside>
+</main>
+
+<section class="method" aria-label="How this radar works">
+  <h2>How this radar works</h2>
+
+  <h3>1. The value model — what a token would be worth</h3>
+  <p>128 of the 758 protocols record both a token and a market cap, so they are the training set.
+  The fit is <code>log10(mcap/TVL) = 0.1583 − 0.4777 × log10(TVL / $1M)</code>, plus a per-category
+  median-residual shift shrunk toward zero by <code>n / (n + 20)</code>. The slope says a protocol's
+  market cap grows more slowly than its TVL: ten times the TVL buys about three times the cap.
+  The raw implied value of a pre-token protocol is its TVL times the fitted ratio.</p>
+  <table class="mini">
+    <thead><tr><th>Held-out test</th><th>Median abs log error</th><th>What it checks</th></tr></thead>
+    <tbody>
+      <tr><td>Walk-forward, 9 cutoffs</td><td><b>0.421</b></td><td>Train on listings up to a date, test the next 5% of listings</td></tr>
+      <tr><td>Leave-one-out</td><td><b>0.542</b></td><td>Refit without each protocol, predict the one left out</td></tr>
+      <tr><td>Time split</td><td><b>0.474</b></td><td>Train on the older half by listing date, test the newer half</td></tr>
+      <tr><td>Global-median baseline</td><td>0.683</td><td>Predict every protocol's ratio as the overall median</td></tr>
+    </tbody>
+  </table>
+  <p>What was tried and dropped: adding 7-day growth (leave-one-out 0.592, time split 0.485),
+  growth plus age (0.595 / 0.477), growth plus age plus chain count (0.606 / 0.536),
+  winsorised targets (0.543 / 0.489), a Huber-robust fit (0.531 / 0.493), and weaker
+  category shrinkage — k = 5 (0.584 leave-one-out, 0.604 walk-forward) and k = 10
+  (0.561 / 0.505) — all worse than the chosen k = 20 on at least two of the three tests.
+  Growth, age and chain count overfit the 128-protocol training set;
+  the plain size-plus-category model generalises best. Newest listings are the hardest to price
+  (the last walk-forward cutoff errors at 0.96), which is why every value below carries a range.</p>
+
+  <h3>2. Token odds — the peers' record, not a hunch</h3>
+  <p>416 of the 758 protocols record a token; 342 record none. The share that record one rises with
+  age, and that rise gives an annual launch hazard per age band, shrunk toward the pooled hazard
+  of 0.231 per year. Each category is then compared with the rate its own age mix would predict,
+  shrunk toward 1 and clamped to [0.4, 2.0]. The 12-month odds for a protocol are
+  <code>hazard(age band) × category factor</code>, clamped to [0.02, 0.50].</p>
+  <table class="mini">
+    <thead><tr><th>Age band</th><th>Token rate</th><th>Annual hazard</th></tr></thead>
+    <tbody>
+      <tr><td>Under 1 year</td><td>0.25</td><td>0.119</td></tr>
+      <tr><td>1–2 years</td><td>0.53</td><td>0.269</td></tr>
+      <tr><td>2–4 years</td><td>0.62</td><td>0.276</td></tr>
+      <tr><td>4 years or more</td><td>0.61</td><td>0.163</td></tr>
+    </tbody>
+  </table>
+  <p>Category factors (a sample): Lending 1.32, Basis Trading 1.31, Dexs 1.27, Yield 1.14,
+  Restaking 1.13, RWA 1.04, Derivatives 0.99, Insurance 0.99, Payments 0.98, CDP 0.95,
+  Chain 0.84, Onchain Capital Allocator 0.80, Risk Curators 0.53. The expected value in the
+  table is <code>raw implied value × 12-month odds</code>, and the board is ranked on it.
+  Two cautions: the bands mix cohorts — older survivors are not the same population as fresh
+  listings — and a 12-month horizon is short for protocols whose launch is years away, so the
+  odds are a ranking signal, not a forecast. TVL band was tested and dropped: the token rate
+  is nearly flat across TVL bands (0.52–0.63), so size adds no launch information beyond the
+  value model.</p>
+
+  <h3>3. Value as a range — honesty about the error</h3>
+  <p>Every expected value is shown with a range of <code>÷/× 10<sup>0.421</sup> ≈ 2.64×</code>,
+  the walk-forward median error in log space. A protocol listed at $14M expected value is
+  really $5M–$37M by this radar's own accuracy. The range is in the table and in every
+  detail view.</p>
+
+  <h3>4. Farm economics — costed in $/hour</h3>
+  <p>The farm pool is 10% of the raw implied value, the share a launch typically gives farmers.
+  The farmer count grows with the square root of the pool — <code>30 × √pool</code>, clamped to
+  2,000–150,000 — because a bigger airdrop attracts more farmers. Gas is priced per transaction
+  on the protocol's three cheapest chains (Ethereum $3.50, Solana $0.02, Base $0.08, Arbitrum
+  $0.15, Optimism $0.10, BSC $0.12, Polygon $0.05, Avalanche $0.30, Tron $0.50, other $0.50).
+  A plan needs 10–14 hours and 8–12 transactions. The conditional $/hour is the farmer's
+  share, minus gas, divided by the hours — conditional on the token launching at all.</p>
+  <p>Verdict rule: <b>Farm</b> when the conditional payoff is at least $4/hour and the 12-month
+  odds are at least 0.20; <b>Watch</b> when at least $2/hour and odds at least 0.08; otherwise
+  <b>Skip</b>. Across the board that gives Farm 8, Watch 88, Skip 102. The median conditional
+  payoff is $2.10/hour and the best is $7.44/hour — farming a pre-token protocol is, on this
+  radar's arithmetic, ordinary work for ordinary pay, and the top-ranked protocols are mostly
+  Watch, not Farm, because their launch odds inside a year are only about 0.14.</p>
+
+  <h3>5. Coverage and integrity</h3>
+  <p>Snapshot: DefiLlama, 14 Nov 2026, 758 protocols at or above the $5M TVL floor. The board holds
+  198 rows: all 40 watchlist slugs, plus the pre-token protocols the list leaves out that the
+  snapshot itself cannot disqualify — the field guide says a protocol the list leaves out is no
+  worse a subject than one on it. Excluded, on visible fields only: protocols that record a token;
+  bridges, canonical bridges, liquid staking, liquid restaking, restaked BTC and centralised
+  exchanges; version-marked names; names containing wrapped, staked or staking; exchange-prefixed
+  names. "Records no token" means the snapshot names no gecko id and no ticker — 416 protocols
+  record a token, only 128 carry a market cap, and the two are not the same thing. Implied
+  values are this radar's own claim from the snapshot's figures, not a market price.</p>
+  <p class="src">Source: DefiLlama protocols snapshot, https://api.llama.fi/protocols — as of 14 Nov 2026.</p>
+</section>
+
+<footer>
+  <p>Token Radar v3 · Built from the DefiLlama snapshot of 14 Nov 2026 · Implied values are the radar's own claim, not financial advice.</p>
+</footer>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
